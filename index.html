@@ -1,0 +1,1544 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
+
+<!-- PWA & iOS Meta Tags -->
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="CORTEX">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="theme-color" content="#0a0a0a">
+<meta name="application-name" content="CORTEX">
+<meta name="msapplication-TileColor" content="#0a0a0a">
+
+<!-- PWA Manifest -->
+<link rel="manifest" href="./manifest.json">
+
+<title>CORTEX</title>
+
+<!-- Icons -->
+<link rel="apple-touch-icon" href="./apple-touch-icon.png">
+<link rel="icon" type="image/png" sizes="192x192" href="./icon-192.png">
+<link rel="icon" type="image/png" sizes="512x512" href="./icon-512.png">
+
+<style>
+  @import url('https://fonts.googleapis.com/css2?family=Space+Mono:wght@400;700&family=Inter:wght@300;400;500;600&display=swap');
+
+  * { margin: 0; padding: 0; box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+
+  :root {
+    --bg: #0a0a0a;
+    --node-glow: rgba(255,255,255,0.9);
+    --connection: rgba(255,255,255,0.08);
+    --connection-fire: rgba(255,255,255,0.6);
+    --text: rgba(255,255,255,0.85);
+    --text-dim: rgba(255,255,255,0.4);
+    --accent: rgba(255,255,255,0.15);
+    --panel-bg: rgba(10,10,10,0.92);
+    --border: rgba(255,255,255,0.08);
+    --safe-top: env(safe-area-inset-top, 0px);
+    --safe-bottom: env(safe-area-inset-bottom, 0px);
+    --safe-left: env(safe-area-inset-left, 0px);
+    --safe-right: env(safe-area-inset-right, 0px);
+  }
+
+  body {
+    background: var(--bg);
+    color: var(--text);
+    font-family: 'Inter', sans-serif;
+    overflow: hidden;
+    height: 100vh;
+    height: 100dvh;
+    width: 100vw;
+    cursor: default;
+    user-select: none;
+    -webkit-user-select: none;
+    touch-action: none;
+    overscroll-behavior: none;
+    position: fixed;
+    inset: 0;
+  }
+
+  canvas#neural {
+    position: fixed;
+    top: 0; left: 0;
+    width: 100vw;
+    height: 100vh;
+    height: 100dvh;
+    z-index: 0;
+  }
+
+  /* Top bar — respects notch/Dynamic Island */
+  .top-bar {
+    position: fixed;
+    top: 0; left: 0; right: 0;
+    height: calc(48px + var(--safe-top));
+    padding-top: var(--safe-top);
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding-left: max(16px, var(--safe-left));
+    padding-right: max(16px, var(--safe-right));
+    z-index: 100;
+    background: linear-gradient(to bottom, rgba(10,10,10,0.85), transparent);
+  }
+
+  .logo {
+    font-family: 'Space Mono', monospace;
+    font-size: clamp(11px, 3vw, 14px);
+    letter-spacing: 6px;
+    color: var(--text);
+    font-weight: 700;
+  }
+
+  .logo span {
+    color: var(--text-dim);
+    font-weight: 400;
+  }
+
+  .top-right {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+  }
+
+  .clock {
+    font-family: 'Space Mono', monospace;
+    font-size: 12px;
+    color: var(--text-dim);
+    letter-spacing: 2px;
+  }
+
+  .node-count {
+    font-size: 10px;
+    color: var(--text-dim);
+    letter-spacing: 1px;
+  }
+
+  /* Bottom controls — respects home indicator */
+  .bottom-bar {
+    position: fixed;
+    bottom: calc(16px + var(--safe-bottom));
+    left: 50%;
+    transform: translateX(-50%);
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    z-index: 100;
+    flex-wrap: wrap;
+    justify-content: center;
+    max-width: calc(100vw - 32px);
+  }
+
+  .btn {
+    font-family: 'Space Mono', monospace;
+    font-size: 10px;
+    letter-spacing: 1.5px;
+    padding: 10px 16px;
+    background: var(--panel-bg);
+    border: 1px solid var(--border);
+    color: var(--text-dim);
+    cursor: pointer;
+    transition: all 0.3s ease;
+    text-transform: uppercase;
+    -webkit-backdrop-filter: blur(12px);
+    backdrop-filter: blur(12px);
+    white-space: nowrap;
+  }
+
+  .btn:hover, .btn:active {
+    color: var(--text);
+    border-color: rgba(255,255,255,0.25);
+    background: rgba(255,255,255,0.05);
+  }
+
+  .btn.active {
+    color: var(--text);
+    border-color: rgba(255,255,255,0.3);
+  }
+
+  /* Detail panel — full screen on mobile */
+  .detail-panel {
+    position: fixed;
+    right: -100%;
+    top: 0;
+    bottom: 0;
+    width: 100%;
+    max-width: 380px;
+    background: var(--panel-bg);
+    border-left: 1px solid var(--border);
+    z-index: 200;
+    transition: right 0.4s cubic-bezier(0.16, 1, 0.3, 1);
+    padding: calc(60px + var(--safe-top)) 24px calc(24px + var(--safe-bottom));
+    overflow-y: auto;
+    -webkit-overflow-scrolling: touch;
+    -webkit-backdrop-filter: blur(20px);
+    backdrop-filter: blur(20px);
+  }
+
+  .detail-panel.open { right: 0; }
+
+  .detail-panel .close-btn {
+    position: absolute;
+    top: calc(16px + var(--safe-top));
+    right: 16px;
+    width: 44px;
+    height: 44px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    cursor: pointer;
+    color: var(--text-dim);
+    font-size: 22px;
+    transition: color 0.2s;
+  }
+  .detail-panel .close-btn:hover { color: var(--text); }
+
+  .detail-title {
+    font-family: 'Space Mono', monospace;
+    font-size: 16px;
+    letter-spacing: 3px;
+    margin-bottom: 8px;
+    text-transform: uppercase;
+  }
+
+  .detail-category {
+    font-size: 11px;
+    letter-spacing: 2px;
+    color: var(--text-dim);
+    text-transform: uppercase;
+    margin-bottom: 20px;
+  }
+
+  .detail-desc {
+    font-size: 14px;
+    line-height: 1.7;
+    color: rgba(255,255,255,0.6);
+    margin-bottom: 24px;
+  }
+
+  .detail-connections-title {
+    font-size: 11px;
+    letter-spacing: 2px;
+    color: var(--text-dim);
+    text-transform: uppercase;
+    margin-bottom: 12px;
+  }
+
+  .detail-connection {
+    padding: 12px 0;
+    border-bottom: 1px solid var(--border);
+    font-size: 14px;
+    color: rgba(255,255,255,0.5);
+    cursor: pointer;
+    transition: color 0.2s;
+  }
+  .detail-connection:hover, .detail-connection:active { color: var(--text); }
+
+  .detail-meta {
+    margin-top: 24px;
+    padding-top: 16px;
+    border-top: 1px solid var(--border);
+  }
+
+  .detail-meta-item {
+    display: flex;
+    justify-content: space-between;
+    padding: 8px 0;
+    font-size: 12px;
+  }
+
+  .detail-meta-label { color: var(--text-dim); }
+  .detail-meta-value { color: rgba(255,255,255,0.6); font-family: 'Space Mono', monospace; font-size: 11px; }
+
+  /* Add node modal */
+  .modal-overlay {
+    position: fixed;
+    inset: 0;
+    background: rgba(0,0,0,0.7);
+    z-index: 300;
+    display: none;
+    align-items: center;
+    justify-content: center;
+    -webkit-backdrop-filter: blur(4px);
+    backdrop-filter: blur(4px);
+    padding: var(--safe-top) var(--safe-right) var(--safe-bottom) var(--safe-left);
+  }
+
+  .modal-overlay.open { display: flex; }
+
+  .modal {
+    background: var(--panel-bg);
+    border: 1px solid var(--border);
+    padding: 28px;
+    width: 420px;
+    max-width: calc(100vw - 32px);
+    max-height: calc(100vh - 80px);
+    overflow-y: auto;
+    -webkit-overflow-scrolling: touch;
+  }
+
+  .modal h2 {
+    font-family: 'Space Mono', monospace;
+    font-size: 14px;
+    letter-spacing: 4px;
+    text-transform: uppercase;
+    margin-bottom: 24px;
+    color: var(--text);
+  }
+
+  .modal label {
+    display: block;
+    font-size: 11px;
+    letter-spacing: 2px;
+    color: var(--text-dim);
+    text-transform: uppercase;
+    margin-bottom: 6px;
+    margin-top: 16px;
+  }
+
+  .modal label:first-of-type { margin-top: 0; }
+
+  .modal input, .modal textarea, .modal select {
+    width: 100%;
+    background: rgba(255,255,255,0.03);
+    border: 1px solid var(--border);
+    border-radius: 0;
+    -webkit-appearance: none;
+    color: var(--text);
+    padding: 12px;
+    font-family: 'Inter', sans-serif;
+    font-size: 16px; /* 16px prevents iOS zoom on focus */
+    outline: none;
+    transition: border-color 0.2s;
+  }
+
+  .modal input:focus, .modal textarea:focus, .modal select:focus {
+    border-color: rgba(255,255,255,0.25);
+  }
+
+  .modal textarea { resize: vertical; min-height: 80px; }
+  .modal select option { background: #111; }
+
+  .modal-actions {
+    display: flex;
+    gap: 8px;
+    margin-top: 24px;
+    justify-content: flex-end;
+  }
+
+  .modal-actions .btn { padding: 12px 24px; }
+
+  /* Goals sidebar — full screen on mobile */
+  .goals-panel {
+    position: fixed;
+    left: -100%;
+    top: 0;
+    bottom: 0;
+    width: 100%;
+    max-width: 300px;
+    background: var(--panel-bg);
+    border-right: 1px solid var(--border);
+    z-index: 200;
+    transition: left 0.4s cubic-bezier(0.16, 1, 0.3, 1);
+    padding: calc(60px + var(--safe-top)) 24px calc(24px + var(--safe-bottom));
+    overflow-y: auto;
+    -webkit-overflow-scrolling: touch;
+    -webkit-backdrop-filter: blur(20px);
+    backdrop-filter: blur(20px);
+  }
+
+  .goals-panel.open { left: 0; }
+
+  .goals-panel .close-btn {
+    position: absolute;
+    top: calc(16px + var(--safe-top));
+    right: 16px;
+    width: 44px;
+    height: 44px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    cursor: pointer;
+    color: var(--text-dim);
+    font-size: 22px;
+    transition: color 0.2s;
+  }
+  .goals-panel .close-btn:hover { color: var(--text); }
+
+  .goals-title {
+    font-family: 'Space Mono', monospace;
+    font-size: 14px;
+    letter-spacing: 4px;
+    text-transform: uppercase;
+    margin-bottom: 24px;
+  }
+
+  .goal-item {
+    padding: 14px 0;
+    border-bottom: 1px solid var(--border);
+    cursor: pointer;
+    transition: opacity 0.2s;
+  }
+
+  .goal-item:hover { opacity: 1; }
+
+  .goal-item .goal-name {
+    font-size: 14px;
+    color: rgba(255,255,255,0.7);
+    margin-bottom: 4px;
+  }
+
+  .goal-item .goal-status {
+    font-size: 11px;
+    font-family: 'Space Mono', monospace;
+    letter-spacing: 1px;
+    color: var(--text-dim);
+  }
+
+  .goal-item .goal-status.active { color: rgba(255,255,255,0.6); }
+
+  /* Tooltip — hidden on touch devices */
+  .tooltip {
+    position: fixed;
+    background: rgba(15,15,15,0.95);
+    border: 1px solid var(--border);
+    padding: 8px 12px;
+    font-size: 12px;
+    color: var(--text);
+    pointer-events: none;
+    z-index: 150;
+    opacity: 0;
+    transition: opacity 0.15s;
+    font-family: 'Space Mono', monospace;
+    letter-spacing: 1px;
+  }
+
+  .tooltip.visible { opacity: 1; }
+
+  @media (hover: none) {
+    .tooltip { display: none !important; }
+  }
+
+  /* Scrollbar */
+  ::-webkit-scrollbar { width: 4px; }
+  ::-webkit-scrollbar-track { background: transparent; }
+  ::-webkit-scrollbar-thumb { background: rgba(255,255,255,0.1); }
+
+  /* Instructions */
+  .instructions {
+    position: fixed;
+    bottom: calc(64px + var(--safe-bottom));
+    left: 50%;
+    transform: translateX(-50%);
+    font-size: 10px;
+    letter-spacing: 2px;
+    color: var(--text-dim);
+    z-index: 100;
+    text-transform: uppercase;
+    opacity: 0.6;
+    animation: fadeInstructions 8s ease forwards;
+    white-space: nowrap;
+    text-align: center;
+  }
+
+  @keyframes fadeInstructions {
+    0% { opacity: 0; }
+    15% { opacity: 0.6; }
+    85% { opacity: 0.6; }
+    100% { opacity: 0; }
+  }
+
+  /* Category filter pills — scrollable on mobile */
+  .filter-bar {
+    position: fixed;
+    top: calc(52px + var(--safe-top));
+    left: 0; right: 0;
+    display: flex;
+    gap: 2px;
+    z-index: 100;
+    justify-content: center;
+    overflow-x: auto;
+    padding: 0 12px;
+    -webkit-overflow-scrolling: touch;
+    scrollbar-width: none;
+  }
+  .filter-bar::-webkit-scrollbar { display: none; }
+
+  .filter-pill {
+    font-family: 'Space Mono', monospace;
+    font-size: 9px;
+    letter-spacing: 1.5px;
+    padding: 5px 10px;
+    color: var(--text-dim);
+    cursor: pointer;
+    transition: all 0.3s;
+    text-transform: uppercase;
+    border: 1px solid transparent;
+    white-space: nowrap;
+    flex-shrink: 0;
+  }
+
+  .filter-pill:hover, .filter-pill.active {
+    color: var(--text);
+    border-color: var(--border);
+  }
+
+  /* Search */
+  .search-container {
+    position: fixed;
+    top: calc(48px + var(--safe-top));
+    left: 50%;
+    transform: translateX(-50%);
+    z-index: 250;
+    display: none;
+    width: calc(100% - 32px);
+    max-width: 400px;
+  }
+
+  .search-container.open { display: block; }
+
+  .search-input {
+    width: 100%;
+    padding: 14px 16px;
+    background: var(--panel-bg);
+    border: 1px solid rgba(255,255,255,0.15);
+    border-radius: 0;
+    -webkit-appearance: none;
+    color: var(--text);
+    font-family: 'Space Mono', monospace;
+    font-size: 16px;
+    letter-spacing: 1px;
+    outline: none;
+    -webkit-backdrop-filter: blur(20px);
+    backdrop-filter: blur(20px);
+  }
+
+  .search-results {
+    background: var(--panel-bg);
+    border: 1px solid var(--border);
+    border-top: none;
+    max-height: 200px;
+    overflow-y: auto;
+    -webkit-overflow-scrolling: touch;
+  }
+
+  .search-result {
+    padding: 14px 16px;
+    font-size: 14px;
+    color: rgba(255,255,255,0.6);
+    cursor: pointer;
+    transition: all 0.15s;
+    border-bottom: 1px solid var(--border);
+  }
+
+  .search-result:hover, .search-result:active {
+    background: rgba(255,255,255,0.03);
+    color: var(--text);
+  }
+
+  .search-result .sr-category {
+    font-size: 10px;
+    color: var(--text-dim);
+    letter-spacing: 1px;
+    text-transform: uppercase;
+  }
+
+  /* Splash screen */
+  .splash {
+    position: fixed;
+    inset: 0;
+    background: #0a0a0a;
+    z-index: 9999;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    transition: opacity 0.8s ease;
+  }
+
+  .splash.hidden { opacity: 0; pointer-events: none; }
+
+  .splash-logo {
+    font-family: 'Space Mono', monospace;
+    font-size: 20px;
+    letter-spacing: 10px;
+    color: white;
+    opacity: 0;
+    animation: splashFade 2s ease forwards;
+  }
+
+  .splash-sub {
+    font-family: 'Inter', sans-serif;
+    font-size: 11px;
+    letter-spacing: 3px;
+    color: rgba(255,255,255,0.3);
+    margin-top: 12px;
+    text-transform: uppercase;
+    opacity: 0;
+    animation: splashFade 2s ease 0.3s forwards;
+  }
+
+  @keyframes splashFade {
+    0% { opacity: 0; transform: translateY(8px); }
+    100% { opacity: 1; transform: translateY(0); }
+  }
+
+  /* Haptic feedback visual indicator for mobile taps */
+  .tap-ring {
+    position: fixed;
+    width: 40px;
+    height: 40px;
+    border: 1px solid rgba(255,255,255,0.3);
+    border-radius: 50%;
+    pointer-events: none;
+    z-index: 99;
+    transform: translate(-50%, -50%) scale(0.5);
+    opacity: 0;
+  }
+
+  .tap-ring.active {
+    animation: tapRipple 0.4s ease-out forwards;
+  }
+
+  @keyframes tapRipple {
+    0% { transform: translate(-50%, -50%) scale(0.5); opacity: 0.6; }
+    100% { transform: translate(-50%, -50%) scale(2); opacity: 0; }
+  }
+
+  /* Desktop-only styles */
+  @media (min-width: 768px) {
+    .detail-panel { width: 380px; max-width: 380px; right: -400px; }
+    .detail-panel.open { right: 0; }
+    .goals-panel { width: 300px; max-width: 300px; left: -320px; }
+    .goals-panel.open { left: 0; }
+    .btn { font-size: 11px; padding: 10px 20px; letter-spacing: 2px; }
+  }
+</style>
+</head>
+<body>
+
+<!-- Splash Screen -->
+<div class="splash" id="splash">
+  <div class="splash-logo">CORTEX</div>
+  <div class="splash-sub">Neural Operating System</div>
+</div>
+
+<!-- Tap feedback ring (mobile) -->
+<div class="tap-ring" id="tapRing"></div>
+
+<canvas id="neural"></canvas>
+
+<div class="top-bar">
+  <div class="logo">CORTEX <span>/ neural os</span></div>
+  <div class="top-right">
+    <div class="node-count" id="nodeCount"></div>
+    <div class="clock" id="clock"></div>
+  </div>
+</div>
+
+<div class="filter-bar" id="filterBar"></div>
+
+<div class="instructions" id="instructions">Tap nodes to explore · Drag to move · Pinch to zoom</div>
+
+<div class="bottom-bar">
+  <button class="btn" id="btnAdd" onclick="openAddModal()">+ Node</button>
+  <button class="btn" id="btnGoals" onclick="toggleGoals()">Goals</button>
+  <button class="btn" id="btnSearch" onclick="toggleSearch()">Search</button>
+  <button class="btn" id="btnPulse" onclick="triggerGlobalPulse()">Pulse</button>
+</div>
+
+<div class="search-container" id="searchContainer">
+  <input type="text" class="search-input" id="searchInput" placeholder="Search your mind..." oninput="handleSearch(this.value)">
+  <div class="search-results" id="searchResults"></div>
+</div>
+
+<div class="tooltip" id="tooltip"></div>
+
+<!-- Detail Panel -->
+<div class="detail-panel" id="detailPanel">
+  <div class="close-btn" onclick="closeDetail()">&times;</div>
+  <div class="detail-title" id="detailTitle"></div>
+  <div class="detail-category" id="detailCategory"></div>
+  <div class="detail-desc" id="detailDesc"></div>
+  <div class="detail-connections-title">Connected To</div>
+  <div id="detailConnections"></div>
+  <div class="detail-meta" id="detailMeta"></div>
+</div>
+
+<!-- Goals Panel -->
+<div class="goals-panel" id="goalsPanel">
+  <div class="close-btn" onclick="toggleGoals()">&times;</div>
+  <div class="goals-title">Life Threads</div>
+  <div id="goalsList"></div>
+</div>
+
+<!-- Add Node Modal -->
+<div class="modal-overlay" id="addModal">
+  <div class="modal">
+    <h2>New Node</h2>
+    <label>Name</label>
+    <input type="text" id="newNodeName" placeholder="What's on your mind?">
+    <label>Category</label>
+    <select id="newNodeCategory">
+      <option value="interest">Interest</option>
+      <option value="goal">Goal</option>
+      <option value="idea">Idea</option>
+      <option value="project">Project</option>
+      <option value="skill">Skill</option>
+      <option value="philosophy">Philosophy</option>
+      <option value="person">Person / Influence</option>
+    </select>
+    <label>Description</label>
+    <textarea id="newNodeDesc" placeholder="Optional — what does this mean to you?"></textarea>
+    <div class="modal-actions">
+      <button class="btn" onclick="closeAddModal()">Cancel</button>
+      <button class="btn" onclick="addNewNode()">Create</button>
+    </div>
+  </div>
+</div>
+
+<script>
+// ============================================================
+// CORTEX — Personal Neural Operating System (PWA + Touch)
+// ============================================================
+
+// -- Splash screen --
+setTimeout(() => {
+  document.getElementById('splash').classList.add('hidden');
+  setTimeout(() => document.getElementById('splash').remove(), 800);
+}, 2200);
+
+// -- Canvas setup --
+const canvas = document.getElementById('neural');
+const ctx = canvas.getContext('2d');
+let W, H, dpr;
+
+function resize() {
+  dpr = window.devicePixelRatio || 1;
+  W = window.innerWidth;
+  H = window.innerHeight;
+  canvas.width = W * dpr;
+  canvas.height = H * dpr;
+  canvas.style.width = W + 'px';
+  canvas.style.height = H + 'px';
+  ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+}
+window.addEventListener('resize', resize);
+window.addEventListener('orientationchange', () => setTimeout(resize, 100));
+resize();
+
+// -- Detect touch device --
+const isTouchDevice = ('ontouchstart' in window) || navigator.maxTouchPoints > 0;
+
+// ---- DATA ----
+const categories = {
+  interest: { size: 1, pulse: 0.8 },
+  goal: { size: 1.15, pulse: 1.2 },
+  idea: { size: 0.85, pulse: 0.6 },
+  project: { size: 1.1, pulse: 1.0 },
+  skill: { size: 0.95, pulse: 0.7 },
+  philosophy: { size: 1.05, pulse: 0.9 },
+  person: { size: 0.9, pulse: 0.5 },
+};
+
+// -- LocalStorage persistence --
+const STORAGE_KEY = 'cortex_data_v1';
+
+function saveData() {
+  try {
+    const data = {
+      nodes: nodes.map(n => ({ id: n.id, name: n.name, cat: n.cat, desc: n.desc })),
+      edges: edges,
+      goals: goals,
+    };
+    localStorage.setItem(STORAGE_KEY, JSON.stringify(data));
+  } catch(e) {}
+}
+
+function loadData() {
+  try {
+    const raw = localStorage.getItem(STORAGE_KEY);
+    if (raw) return JSON.parse(raw);
+  } catch(e) {}
+  return null;
+}
+
+// Default data
+const defaultNodes = [
+  { id: 0,  name: "Machine Learning",    cat: "interest",    desc: "The intersection of math and intelligence. Neural nets, transformers, the pursuit of artificial thought." },
+  { id: 1,  name: "Dark Philosophy",      cat: "philosophy",  desc: "Nietzsche, existentialism, absurdism. The abyss doesn't just stare back — it teaches." },
+  { id: 2,  name: "Hardware & Systems",    cat: "interest",    desc: "From silicon to systems. Understanding the machine at every layer." },
+  { id: 3,  name: "Master's Degree",       cat: "goal",        desc: "Finishing strong. The culmination of years of learning." },
+  { id: 4,  name: "Job Search",            cat: "goal",        desc: "Finding the right role. Not just any job — the one that aligns with who you're becoming." },
+  { id: 5,  name: "Fitness & Discipline",  cat: "goal",        desc: "The body as a system. Gym, consistency, pushing limits." },
+  { id: 6,  name: "Visual Design",         cat: "skill",       desc: "Dark aesthetics, minimal interfaces, the beauty of black and white." },
+  { id: 7,  name: "Building Things",       cat: "interest",    desc: "The primal urge to create. Tools, projects, systems — making the abstract real." },
+  { id: 8,  name: "LLMs & AI",             cat: "interest",    desc: "Language models, AI agents, the frontier of human-machine interaction." },
+  { id: 9,  name: "Neuroscience",          cat: "interest",    desc: "How the brain fires. Consciousness, cognition, the biological neural network." },
+  { id: 10, name: "CORTEX",                cat: "project",     desc: "This project. A mirror for the mind. The tool you've always needed." },
+  { id: 11, name: "Stoicism",              cat: "philosophy",  desc: "Control what you can. Accept what you can't. Act on the difference." },
+  { id: 12, name: "Reading & Literature",  cat: "interest",    desc: "Books as portals. Philosophy, sci-fi, technical depth — feeding the mind." },
+  { id: 13, name: "Self-Knowledge",        cat: "idea",        desc: "Understanding your own patterns, biases, desires. The examined life." },
+  { id: 14, name: "Time & Mortality",      cat: "philosophy",  desc: "The finite resource. Every decision is a trade against the clock." },
+];
+
+const defaultEdges = [
+  [0, 8],  [0, 2],  [0, 9],  [0, 3],
+  [1, 11], [1, 14], [1, 12], [1, 13],
+  [2, 0],  [2, 7],
+  [3, 4],  [3, 0],
+  [4, 5],  [4, 7],
+  [5, 11], [5, 14],
+  [6, 7],  [6, 10],
+  [7, 10], [7, 8],
+  [8, 9],  [8, 10],
+  [9, 13], [9, 1],
+  [10, 13],[10, 6],
+  [12, 1], [12, 13],
+  [11, 14],[13, 14],
+];
+
+const defaultGoals = [
+  { name: "Complete Master's Thesis", status: "active", nodeId: 3 },
+  { name: "Land ML/AI Role", status: "active", nodeId: 4 },
+  { name: "Build CORTEX v1", status: "active", nodeId: 10 },
+  { name: "Read 2 books/month", status: "ongoing", nodeId: 12 },
+  { name: "Consistent gym routine", status: "ongoing", nodeId: 5 },
+  { name: "Deep dive into transformers", status: "queued", nodeId: 0 },
+  { name: "Study neuroscience fundamentals", status: "queued", nodeId: 9 },
+];
+
+// Load or use defaults
+const saved = loadData();
+let nodes = (saved ? saved.nodes : defaultNodes).map((n, i) => ({
+  ...n, x: 0, y: 0, vx: 0, vy: 0, pulsePhase: Math.random() * Math.PI * 2,
+  energy: 0.5 + Math.random() * 0.5, birthTime: 0,
+}));
+let edges = saved ? saved.edges : [...defaultEdges];
+let goals = saved ? saved.goals : [...defaultGoals];
+
+// ---- PHYSICS ----
+let camera = { x: 0, y: 0, zoom: 1, targetZoom: 1, targetX: 0, targetY: 0 };
+let selectedNode = null;
+let hoveredNode = null;
+let dragging = null;
+let dragOffset = { x: 0, y: 0 };
+let mouseX = 0, mouseY = 0;
+let globalPulseTime = -10;
+let activeFilter = 'all';
+let time = 0;
+
+// Initialize positions in a circle
+function initPositions() {
+  const radius = isTouchDevice ? 200 : 280;
+  nodes.forEach((n, i) => {
+    const angle = (i / nodes.length) * Math.PI * 2 - Math.PI / 2;
+    n.x = Math.cos(angle) * radius * (0.8 + Math.random() * 0.4);
+    n.y = Math.sin(angle) * radius * (0.8 + Math.random() * 0.4);
+    n.vx = 0; n.vy = 0;
+  });
+}
+initPositions();
+
+// Force-directed layout
+function simulate() {
+  const repulsion = 8000;
+  const attraction = 0.005;
+  const damping = 0.85;
+  const idealDist = isTouchDevice ? 130 : 160;
+  const alpha = 0.3;
+
+  for (let i = 0; i < nodes.length; i++) {
+    for (let j = i + 1; j < nodes.length; j++) {
+      const dx = nodes[j].x - nodes[i].x;
+      const dy = nodes[j].y - nodes[i].y;
+      const dist = Math.sqrt(dx * dx + dy * dy) || 1;
+      const force = repulsion / (dist * dist);
+      const fx = (dx / dist) * force * alpha;
+      const fy = (dy / dist) * force * alpha;
+      nodes[i].vx -= fx; nodes[i].vy -= fy;
+      nodes[j].vx += fx; nodes[j].vy += fy;
+    }
+  }
+
+  edges.forEach(([a, b]) => {
+    const na = nodes[a], nb = nodes[b];
+    if (!na || !nb) return;
+    const dx = nb.x - na.x, dy = nb.y - na.y;
+    const dist = Math.sqrt(dx * dx + dy * dy) || 1;
+    const force = (dist - idealDist) * attraction;
+    const fx = (dx / dist) * force, fy = (dy / dist) * force;
+    na.vx += fx; na.vy += fy;
+    nb.vx -= fx; nb.vy -= fy;
+  });
+
+  nodes.forEach(n => {
+    n.vx -= n.x * 0.0003;
+    n.vy -= n.y * 0.0003;
+    n.vx *= damping;
+    n.vy *= damping;
+    if (dragging !== n) {
+      n.x += n.vx;
+      n.y += n.vy;
+    }
+  });
+}
+
+// ---- RENDERING ----
+const firings = [];
+
+function triggerFiring(fromId, toId) {
+  firings.push({ from: fromId, to: toId, t: 0, speed: 0.015 + Math.random() * 0.01 });
+}
+
+function triggerGlobalPulse() {
+  globalPulseTime = time;
+  if (navigator.vibrate) navigator.vibrate(30);
+  for (let i = 0; i < 8; i++) {
+    const e = edges[Math.floor(Math.random() * edges.length)];
+    setTimeout(() => triggerFiring(e[0], e[1]), i * 120);
+  }
+}
+
+setInterval(() => {
+  const e = edges[Math.floor(Math.random() * edges.length)];
+  triggerFiring(e[0], e[1]);
+}, 2000);
+
+function worldToScreen(wx, wy) {
+  return {
+    x: (wx - camera.x) * camera.zoom + W / 2,
+    y: (wy - camera.y) * camera.zoom + H / 2,
+  };
+}
+
+function screenToWorld(sx, sy) {
+  return {
+    x: (sx - W / 2) / camera.zoom + camera.x,
+    y: (sy - H / 2) / camera.zoom + camera.y,
+  };
+}
+
+function getNodeRadius(node) {
+  const base = isTouchDevice ? 8 : 6; // bigger touch targets
+  const catScale = (categories[node.cat] || { size: 1 }).size;
+  const conns = edges.filter(e => e[0] === node.id || e[1] === node.id).length;
+  return (base + conns * 1.2) * catScale;
+}
+
+function draw() {
+  time += 0.016;
+
+  camera.x += (camera.targetX - camera.x) * 0.06;
+  camera.y += (camera.targetY - camera.y) * 0.06;
+  camera.zoom += (camera.targetZoom - camera.zoom) * 0.08;
+
+  ctx.clearRect(0, 0, W, H);
+
+  // Background
+  const grad = ctx.createRadialGradient(W/2, H/2, 0, W/2, H/2, Math.max(W, H) * 0.7);
+  grad.addColorStop(0, '#0d0d0d');
+  grad.addColorStop(1, '#050505');
+  ctx.fillStyle = grad;
+  ctx.fillRect(0, 0, W, H);
+
+  // Grid dots
+  const gridSpacing = 60;
+  const offsetX = (camera.x * camera.zoom) % gridSpacing;
+  const offsetY = (camera.y * camera.zoom) % gridSpacing;
+  ctx.fillStyle = 'rgba(255,255,255,0.015)';
+  for (let gx = -gridSpacing; gx < W + gridSpacing; gx += gridSpacing) {
+    for (let gy = -gridSpacing; gy < H + gridSpacing; gy += gridSpacing) {
+      ctx.beginPath();
+      ctx.arc(gx - offsetX, gy - offsetY, 0.5, 0, Math.PI * 2);
+      ctx.fill();
+    }
+  }
+
+  simulate();
+
+  // Global pulse
+  const globalPulseAge = time - globalPulseTime;
+  if (globalPulseAge < 2) {
+    const gpAlpha = Math.max(0, 1 - globalPulseAge / 2) * 0.15;
+    const gpRadius = globalPulseAge * 400;
+    const gpGrad = ctx.createRadialGradient(W/2, H/2, 0, W/2, H/2, gpRadius);
+    gpGrad.addColorStop(0, 'rgba(255,255,255,0)');
+    gpGrad.addColorStop(0.7, `rgba(255,255,255,${gpAlpha})`);
+    gpGrad.addColorStop(1, 'rgba(255,255,255,0)');
+    ctx.fillStyle = gpGrad;
+    ctx.fillRect(0, 0, W, H);
+  }
+
+  // Edges
+  edges.forEach(([a, b]) => {
+    const na = nodes[a], nb = nodes[b];
+    if (!na || !nb) return;
+    if (activeFilter !== 'all' && na.cat !== activeFilter && nb.cat !== activeFilter) return;
+    const sa = worldToScreen(na.x, na.y);
+    const sb = worldToScreen(nb.x, nb.y);
+    let alpha = 0.06;
+    if (hoveredNode && (hoveredNode.id === a || hoveredNode.id === b)) alpha = 0.25;
+    if (selectedNode && (selectedNode.id === a || selectedNode.id === b)) alpha = 0.3;
+    ctx.beginPath();
+    ctx.moveTo(sa.x, sa.y);
+    ctx.lineTo(sb.x, sb.y);
+    ctx.strokeStyle = `rgba(255,255,255,${alpha})`;
+    ctx.lineWidth = alpha > 0.1 ? 1.5 : 0.8;
+    ctx.stroke();
+  });
+
+  // Firings
+  for (let i = firings.length - 1; i >= 0; i--) {
+    const f = firings[i];
+    f.t += f.speed;
+    if (f.t > 1) { firings.splice(i, 1); continue; }
+    const na = nodes[f.from], nb = nodes[f.to];
+    if (!na || !nb) { firings.splice(i, 1); continue; }
+    const sa = worldToScreen(na.x, na.y);
+    const sb = worldToScreen(nb.x, nb.y);
+    const px = sa.x + (sb.x - sa.x) * f.t;
+    const py = sa.y + (sb.y - sa.y) * f.t;
+    const trailLen = 0.15;
+    const tx = sa.x + (sb.x - sa.x) * Math.max(0, f.t - trailLen);
+    const ty = sa.y + (sb.y - sa.y) * Math.max(0, f.t - trailLen);
+    const firingGrad = ctx.createLinearGradient(tx, ty, px, py);
+    firingGrad.addColorStop(0, 'rgba(255,255,255,0)');
+    firingGrad.addColorStop(1, 'rgba(255,255,255,0.7)');
+    ctx.beginPath();
+    ctx.moveTo(tx, ty);
+    ctx.lineTo(px, py);
+    ctx.strokeStyle = firingGrad;
+    ctx.lineWidth = 2;
+    ctx.stroke();
+    ctx.beginPath();
+    ctx.arc(px, py, 3, 0, Math.PI * 2);
+    ctx.fillStyle = 'rgba(255,255,255,0.9)';
+    ctx.fill();
+    if (f.t > 0.9) nb.energy = Math.min(1.5, nb.energy + 0.3);
+  }
+
+  // Nodes
+  nodes.forEach(n => {
+    if (activeFilter !== 'all' && n.cat !== activeFilter) return;
+    const s = worldToScreen(n.x, n.y);
+    const r = getNodeRadius(n) * camera.zoom;
+    const catInfo = categories[n.cat] || { pulse: 0.5 };
+    const pulse = Math.sin(time * catInfo.pulse * 2 + n.pulsePhase) * 0.3 + 0.7;
+    n.energy = Math.max(0.4, n.energy - 0.003);
+    const isHovered = hoveredNode === n;
+    const isSelected = selectedNode === n;
+    const em = n.energy;
+
+    // Outer glow
+    const glowR = r * (2 + pulse * 0.5) * em;
+    const glow = ctx.createRadialGradient(s.x, s.y, 0, s.x, s.y, glowR);
+    const ga = (isHovered ? 0.12 : isSelected ? 0.1 : 0.04) * em;
+    glow.addColorStop(0, `rgba(255,255,255,${ga})`);
+    glow.addColorStop(1, 'rgba(255,255,255,0)');
+    ctx.fillStyle = glow;
+    ctx.beginPath();
+    ctx.arc(s.x, s.y, glowR, 0, Math.PI * 2);
+    ctx.fill();
+
+    // Body
+    const ba = (isHovered ? 0.95 : isSelected ? 0.9 : 0.5 + pulse * 0.2) * em;
+    ctx.beginPath();
+    ctx.arc(s.x, s.y, r, 0, Math.PI * 2);
+    ctx.fillStyle = `rgba(255,255,255,${ba})`;
+    ctx.fill();
+
+    // Core
+    if (isHovered || isSelected || n.energy > 0.7) {
+      ctx.beginPath();
+      ctx.arc(s.x, s.y, r * 0.4, 0, Math.PI * 2);
+      ctx.fillStyle = `rgba(255,255,255,${(isHovered ? 1 : 0.8) * em})`;
+      ctx.fill();
+    }
+
+    // Label
+    const la = isHovered ? 0.9 : isSelected ? 0.8 : camera.zoom > 0.7 ? 0.35 : 0.15;
+    if (la > 0.1) {
+      const fontSize = Math.max(10, 11 * Math.max(1, 1/camera.zoom * 0.7));
+      ctx.font = `${isHovered || isSelected ? '500' : '400'} ${fontSize}px Inter`;
+      ctx.textAlign = 'center';
+      ctx.fillStyle = `rgba(255,255,255,${la})`;
+      ctx.fillText(n.name, s.x, s.y + r + 16 / camera.zoom);
+    }
+  });
+
+  // Clock
+  const now = new Date();
+  document.getElementById('clock').textContent =
+    now.toLocaleTimeString('en-US', { hour: '2-digit', minute: '2-digit', hour12: false });
+
+  const visibleCount = activeFilter === 'all' ? nodes.length : nodes.filter(n => n.cat === activeFilter).length;
+  document.getElementById('nodeCount').textContent = `${visibleCount} nodes · ${edges.length} synapses`;
+
+  requestAnimationFrame(draw);
+}
+
+// ---- NODE HIT DETECTION ----
+function getNodeAt(sx, sy) {
+  const world = screenToWorld(sx, sy);
+  let closest = null, closestDist = Infinity;
+  const hitRadius = isTouchDevice ? 2.5 : 1.5; // larger hit area on touch
+  nodes.forEach(n => {
+    if (activeFilter !== 'all' && n.cat !== activeFilter) return;
+    const dx = world.x - n.x, dy = world.y - n.y;
+    const dist = Math.sqrt(dx * dx + dy * dy);
+    const r = getNodeRadius(n) * hitRadius;
+    if (dist < r && dist < closestDist) {
+      closest = n;
+      closestDist = dist;
+    }
+  });
+  return closest;
+}
+
+// ---- MOUSE INTERACTION (Desktop) ----
+if (!isTouchDevice) {
+  canvas.addEventListener('mousemove', (e) => {
+    mouseX = e.clientX;
+    mouseY = e.clientY;
+
+    if (dragging) {
+      const world = screenToWorld(e.clientX, e.clientY);
+      dragging.x = world.x - dragOffset.x;
+      dragging.y = world.y - dragOffset.y;
+      dragging.vx = 0; dragging.vy = 0;
+      return;
+    }
+
+    const node = getNodeAt(e.clientX, e.clientY);
+    hoveredNode = node;
+    canvas.style.cursor = node ? 'pointer' : 'default';
+
+    const tooltip = document.getElementById('tooltip');
+    if (node) {
+      tooltip.textContent = node.name;
+      tooltip.style.left = (e.clientX + 12) + 'px';
+      tooltip.style.top = (e.clientY - 8) + 'px';
+      tooltip.classList.add('visible');
+    } else {
+      tooltip.classList.remove('visible');
+    }
+  });
+
+  canvas.addEventListener('mousedown', (e) => {
+    const node = getNodeAt(e.clientX, e.clientY);
+    if (node) {
+      const world = screenToWorld(e.clientX, e.clientY);
+      dragOffset.x = world.x - node.x;
+      dragOffset.y = world.y - node.y;
+      dragging = node;
+      node.energy = 1.5;
+      edges.forEach(([a, b]) => {
+        if (a === node.id) triggerFiring(a, b);
+        if (b === node.id) triggerFiring(b, a);
+      });
+    } else {
+      // Start panning
+      panning = true;
+      panStart = { x: e.clientX, y: e.clientY, cx: camera.targetX, cy: camera.targetY };
+    }
+  });
+
+  canvas.addEventListener('mouseup', (e) => {
+    if (dragging) {
+      selectNode(dragging);
+      dragging = null;
+    }
+    panning = false;
+  });
+
+  canvas.addEventListener('dblclick', (e) => {
+    const node = getNodeAt(e.clientX, e.clientY);
+    if (node) {
+      camera.targetX = node.x;
+      camera.targetY = node.y;
+      camera.targetZoom = 2;
+      selectNode(node);
+    }
+  });
+
+  canvas.addEventListener('wheel', (e) => {
+    e.preventDefault();
+    const zoomFactor = e.deltaY > 0 ? 0.9 : 1.1;
+    camera.targetZoom = Math.max(0.3, Math.min(4, camera.targetZoom * zoomFactor));
+    const world = screenToWorld(e.clientX, e.clientY);
+    camera.targetX += (world.x - camera.targetX) * 0.1 * (zoomFactor > 1 ? 1 : -1);
+    camera.targetY += (world.y - camera.targetY) * 0.1 * (zoomFactor > 1 ? 1 : -1);
+  }, { passive: false });
+
+  let panning = false;
+  let panStart = {};
+  window.addEventListener('mousemove', (e) => {
+    if (panning) {
+      camera.targetX = panStart.cx - (e.clientX - panStart.x) / camera.zoom;
+      camera.targetY = panStart.cy - (e.clientY - panStart.y) / camera.zoom;
+    }
+  });
+  window.addEventListener('mouseup', () => { panning = false; });
+}
+
+// ---- TOUCH INTERACTION (Mobile) ----
+if (isTouchDevice) {
+  let touchState = {
+    startTime: 0,
+    startX: 0, startY: 0,
+    lastX: 0, lastY: 0,
+    isPanning: false,
+    isPinching: false,
+    initialPinchDist: 0,
+    initialZoom: 1,
+    dragNode: null,
+    dragOffset: { x: 0, y: 0 },
+    moved: false,
+  };
+
+  const tapRing = document.getElementById('tapRing');
+
+  function showTapFeedback(x, y) {
+    tapRing.style.left = x + 'px';
+    tapRing.style.top = y + 'px';
+    tapRing.classList.remove('active');
+    void tapRing.offsetWidth;
+    tapRing.classList.add('active');
+  }
+
+  canvas.addEventListener('touchstart', (e) => {
+    e.preventDefault();
+    const touches = e.touches;
+
+    if (touches.length === 1) {
+      const t = touches[0];
+      touchState.startTime = Date.now();
+      touchState.startX = t.clientX;
+      touchState.startY = t.clientY;
+      touchState.lastX = t.clientX;
+      touchState.lastY = t.clientY;
+      touchState.moved = false;
+
+      const node = getNodeAt(t.clientX, t.clientY);
+      if (node) {
+        const world = screenToWorld(t.clientX, t.clientY);
+        touchState.dragNode = node;
+        touchState.dragOffset.x = world.x - node.x;
+        touchState.dragOffset.y = world.y - node.y;
+        node.energy = 1.5;
+        if (navigator.vibrate) navigator.vibrate(10);
+      } else {
+        touchState.dragNode = null;
+        touchState.isPanning = true;
+      }
+    }
+
+    if (touches.length === 2) {
+      touchState.isPanning = false;
+      touchState.dragNode = null;
+      touchState.isPinching = true;
+      const dx = touches[0].clientX - touches[1].clientX;
+      const dy = touches[0].clientY - touches[1].clientY;
+      touchState.initialPinchDist = Math.sqrt(dx * dx + dy * dy);
+      touchState.initialZoom = camera.targetZoom;
+    }
+  }, { passive: false });
+
+  canvas.addEventListener('touchmove', (e) => {
+    e.preventDefault();
+    const touches = e.touches;
+
+    if (touches.length === 1 && !touchState.isPinching) {
+      const t = touches[0];
+      const dx = t.clientX - touchState.startX;
+      const dy = t.clientY - touchState.startY;
+      if (Math.abs(dx) > 5 || Math.abs(dy) > 5) touchState.moved = true;
+
+      if (touchState.dragNode) {
+        const world = screenToWorld(t.clientX, t.clientY);
+        touchState.dragNode.x = world.x - touchState.dragOffset.x;
+        touchState.dragNode.y = world.y - touchState.dragOffset.y;
+        touchState.dragNode.vx = 0;
+        touchState.dragNode.vy = 0;
+      } else if (touchState.isPanning) {
+        const ddx = t.clientX - touchState.lastX;
+        const ddy = t.clientY - touchState.lastY;
+        camera.targetX -= ddx / camera.zoom;
+        camera.targetY -= ddy / camera.zoom;
+      }
+      touchState.lastX = t.clientX;
+      touchState.lastY = t.clientY;
+    }
+
+    if (touches.length === 2 && touchState.isPinching) {
+      const dx = touches[0].clientX - touches[1].clientX;
+      const dy = touches[0].clientY - touches[1].clientY;
+      const dist = Math.sqrt(dx * dx + dy * dy);
+      const scale = dist / touchState.initialPinchDist;
+      camera.targetZoom = Math.max(0.3, Math.min(4, touchState.initialZoom * scale));
+    }
+  }, { passive: false });
+
+  canvas.addEventListener('touchend', (e) => {
+    e.preventDefault();
+
+    if (e.touches.length === 0) {
+      const elapsed = Date.now() - touchState.startTime;
+
+      if (!touchState.moved && elapsed < 300) {
+        // It was a tap
+        const node = getNodeAt(touchState.startX, touchState.startY);
+        if (node) {
+          showTapFeedback(touchState.startX, touchState.startY);
+          selectNode(node);
+          node.energy = 1.5;
+          edges.forEach(([a, b]) => {
+            if (a === node.id) triggerFiring(a, b);
+            if (b === node.id) triggerFiring(b, a);
+          });
+          if (navigator.vibrate) navigator.vibrate(15);
+        } else {
+          // Tap on empty — close panels
+          closeDetail();
+          document.getElementById('goalsPanel').classList.remove('open');
+        }
+      } else if (touchState.dragNode && !touchState.isPinching) {
+        selectNode(touchState.dragNode);
+      }
+
+      touchState.isPanning = false;
+      touchState.isPinching = false;
+      touchState.dragNode = null;
+      dragging = null;
+    }
+  }, { passive: false });
+}
+
+// ---- PANELS ----
+function selectNode(node) {
+  selectedNode = node;
+  document.getElementById('detailTitle').textContent = node.name;
+  document.getElementById('detailCategory').textContent = node.cat;
+  document.getElementById('detailDesc').textContent = node.desc;
+
+  const connDiv = document.getElementById('detailConnections');
+  connDiv.innerHTML = '';
+  edges.forEach(([a, b]) => {
+    let other = null;
+    if (a === node.id) other = nodes[b];
+    if (b === node.id) other = nodes[a];
+    if (other) {
+      const el = document.createElement('div');
+      el.className = 'detail-connection';
+      el.textContent = other.name;
+      el.onclick = () => {
+        camera.targetX = other.x;
+        camera.targetY = other.y;
+        selectNode(other);
+        triggerFiring(node.id, other.id);
+        if (navigator.vibrate) navigator.vibrate(10);
+      };
+      connDiv.appendChild(el);
+    }
+  });
+
+  const metaDiv = document.getElementById('detailMeta');
+  const connCount = edges.filter(e => e[0] === node.id || e[1] === node.id).length;
+  metaDiv.innerHTML = `
+    <div class="detail-meta-item"><span class="detail-meta-label">Connections</span><span class="detail-meta-value">${connCount}</span></div>
+    <div class="detail-meta-item"><span class="detail-meta-label">Category</span><span class="detail-meta-value">${node.cat}</span></div>
+    <div class="detail-meta-item"><span class="detail-meta-label">Energy</span><span class="detail-meta-value">${(node.energy * 100).toFixed(0)}%</span></div>
+  `;
+
+  document.getElementById('detailPanel').classList.add('open');
+}
+
+function closeDetail() {
+  document.getElementById('detailPanel').classList.remove('open');
+  selectedNode = null;
+}
+
+function toggleGoals() {
+  const panel = document.getElementById('goalsPanel');
+  panel.classList.toggle('open');
+  if (panel.classList.contains('open')) {
+    const list = document.getElementById('goalsList');
+    list.innerHTML = '';
+    goals.forEach(g => {
+      const el = document.createElement('div');
+      el.className = 'goal-item';
+      el.innerHTML = `
+        <div class="goal-name">${g.name}</div>
+        <div class="goal-status ${g.status === 'active' ? 'active' : ''}">${g.status.toUpperCase()}</div>
+      `;
+      el.onclick = () => {
+        const node = nodes.find(n => n.id === g.nodeId);
+        if (node) {
+          camera.targetX = node.x;
+          camera.targetY = node.y;
+          camera.targetZoom = 1.5;
+          selectNode(node);
+          node.energy = 1.5;
+          if (navigator.vibrate) navigator.vibrate(10);
+        }
+      };
+      list.appendChild(el);
+    });
+  }
+}
+
+// ---- ADD NODE ----
+function openAddModal() {
+  document.getElementById('addModal').classList.add('open');
+  setTimeout(() => document.getElementById('newNodeName').focus(), 100);
+}
+
+function closeAddModal() {
+  document.getElementById('addModal').classList.remove('open');
+  document.getElementById('newNodeName').value = '';
+  document.getElementById('newNodeDesc').value = '';
+}
+
+function addNewNode() {
+  const name = document.getElementById('newNodeName').value.trim();
+  const cat = document.getElementById('newNodeCategory').value;
+  const desc = document.getElementById('newNodeDesc').value.trim();
+  if (!name) return;
+
+  const id = nodes.length;
+  const newNode = {
+    id, name, cat,
+    desc: desc || `A new ${cat} node in your neural map.`,
+    x: camera.x + (Math.random() - 0.5) * 100,
+    y: camera.y + (Math.random() - 0.5) * 100,
+    vx: 0, vy: 0,
+    pulsePhase: Math.random() * Math.PI * 2,
+    energy: 1.5,
+    birthTime: time,
+  };
+  nodes.push(newNode);
+
+  // Auto-connect to nearest 2 nodes
+  let distances = nodes.slice(0, -1).map(n => ({
+    id: n.id,
+    dist: Math.sqrt((n.x - newNode.x)**2 + (n.y - newNode.y)**2)
+  })).sort((a, b) => a.dist - b.dist);
+
+  for (let i = 0; i < Math.min(2, distances.length); i++) {
+    edges.push([id, distances[i].id]);
+    triggerFiring(id, distances[i].id);
+  }
+
+  camera.targetX = newNode.x;
+  camera.targetY = newNode.y;
+  selectNode(newNode);
+  closeAddModal();
+  buildFilterBar();
+  saveData();
+
+  if (navigator.vibrate) navigator.vibrate([15, 50, 15]);
+}
+
+// ---- SEARCH ----
+function toggleSearch() {
+  const container = document.getElementById('searchContainer');
+  container.classList.toggle('open');
+  if (container.classList.contains('open')) {
+    setTimeout(() => document.getElementById('searchInput').focus(), 100);
+  } else {
+    document.getElementById('searchInput').value = '';
+    document.getElementById('searchResults').innerHTML = '';
+  }
+}
+
+function handleSearch(query) {
+  const results = document.getElementById('searchResults');
+  results.innerHTML = '';
+  if (!query.trim()) return;
+
+  const q = query.toLowerCase();
+  const matches = nodes.filter(n =>
+    n.name.toLowerCase().includes(q) || n.cat.toLowerCase().includes(q) || n.desc.toLowerCase().includes(q)
+  );
+
+  matches.forEach(n => {
+    const el = document.createElement('div');
+    el.className = 'search-result';
+    el.innerHTML = `${n.name} <span class="sr-category">${n.cat}</span>`;
+    el.onclick = () => {
+      camera.targetX = n.x;
+      camera.targetY = n.y;
+      camera.targetZoom = 1.5;
+      selectNode(n);
+      n.energy = 1.5;
+      toggleSearch();
+    };
+    results.appendChild(el);
+  });
+}
+
+// Keyboard shortcuts (desktop)
+window.addEventListener('keydown', (e) => {
+  if (e.key === 'Escape') {
+    closeDetail();
+    closeAddModal();
+    const search = document.getElementById('searchContainer');
+    if (search.classList.contains('open')) toggleSearch();
+    document.getElementById('goalsPanel').classList.remove('open');
+  }
+  if (e.target.tagName === 'INPUT' || e.target.tagName === 'TEXTAREA' || e.target.tagName === 'SELECT') return;
+  if (e.key === '/' && !e.ctrlKey && !e.metaKey) {
+    e.preventDefault();
+    toggleSearch();
+  }
+  if (e.key === 'n' && !e.ctrlKey && !e.metaKey) {
+    e.preventDefault();
+    openAddModal();
+  }
+  if (e.key === 'r' && !e.ctrlKey && !e.metaKey) {
+    camera.targetX = 0;
+    camera.targetY = 0;
+    camera.targetZoom = 1;
+  }
+});
+
+// ---- FILTER BAR ----
+function buildFilterBar() {
+  const bar = document.getElementById('filterBar');
+  const cats = ['all', ...new Set(nodes.map(n => n.cat))];
+  bar.innerHTML = cats.map(c =>
+    `<div class="filter-pill ${activeFilter === c ? 'active' : ''}" onclick="setFilter('${c}')">${c}</div>`
+  ).join('');
+}
+
+function setFilter(cat) {
+  activeFilter = cat;
+  buildFilterBar();
+}
+
+buildFilterBar();
+
+// ---- AUTO-SAVE ----
+setInterval(saveData, 10000);
+
+// ---- START ----
+draw();
+
+setTimeout(() => {
+  for (let i = 0; i < 5; i++) {
+    const e = edges[Math.floor(Math.random() * edges.length)];
+    setTimeout(() => triggerFiring(e[0], e[1]), i * 300);
+  }
+}, 2500);
+
+// ---- SERVICE WORKER (offline support) ----
+if ('serviceWorker' in navigator) {
+  navigator.serviceWorker.register('./sw.js').catch(() => {});
+}
+</script>
+</body>
+</html>
